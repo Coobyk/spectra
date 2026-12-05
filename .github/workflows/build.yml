@@ -33,8 +33,11 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
           - name: macOS Apple Silicon
-            os: macos-latest
+            os: macos-15
             target: aarch64-apple-darwin
+          - name: macOS Intel x86_64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v4
 
@@ -115,9 +118,13 @@ jobs:
             target: x86_64-pc-windows-msvc
             asset: windows-x86_64
           - name: macOS Apple Silicon
-            os: macos-latest
+            os: macos-15
             target: aarch64-apple-darwin
             asset: macos-aarch64
+          - name: macOS Intel x86_64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: macos-x86_64
     steps:
       - uses: actions/checkout@v4
 
@@ -214,10 +221,12 @@ jobs:
           set -euo pipefail
           find dist -maxdepth 1 -type f -printf '%f\n' | sort
           count=$(find dist -maxdepth 1 -type f | wc -l)
-          [ "$count" -ge 6 ]
-          for pattern in 'linux-*.tar.gz' 'linux-*.tar.zst' 'linux-*.deb' 'macos-*.dmg' 'windows-*.exe' 'windows-*.msi'; do
+          [ "$count" -ge 7 ]
+          for pattern in 'linux-*.tar.gz' 'linux-*.tar.zst' 'linux-*.deb' 'windows-*.exe' 'windows-*.msi'; do
             compgen -G "dist/spectra-${VERSION}-${pattern}" >/dev/null
           done
+          test -f "dist/spectra-${VERSION}-macos-aarch64.dmg"
+          test -f "dist/spectra-${VERSION}-macos-x86_64.dmg"
 
       - name: Publish GitHub release
         env:
