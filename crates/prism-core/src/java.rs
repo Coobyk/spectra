@@ -9,9 +9,9 @@
 use crate::net::{DownloadRequest, Downloader, NetError};
 use sha1::Digest;
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
@@ -273,6 +273,18 @@ fn read_pipe(
     })
 }
 
+fn spawn_with_transient_retry(command: &mut Command) -> io::Result<Child> {
+    for _ in 0..20 {
+        match command.spawn() {
+            Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
+    command.spawn()
+}
+
 fn run_with_timeout(java_path: &Path, args: &[&str], timeout: Duration) -> std::io::Result<Probe> {
     let mut command = Command::new(java_path);
     command
@@ -280,7 +292,7 @@ fn run_with_timeout(java_path: &Path, args: &[&str], timeout: Duration) -> std::
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command.spawn()?;
+    let mut child = spawn_with_transient_retry(&mut command)?;
     let stdout = child.stdout.take().map(read_pipe);
     let stderr = child.stderr.take().map(read_pipe);
     let deadline = Instant::now() + timeout;
